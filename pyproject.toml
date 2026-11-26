@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ytagent"
+version = "0.1.0"
+description = "YouTube & Facebook content agent: research, production, packaging, approval-gated publishing and a weekly learning loop."
+requires-python = ">=3.11"
+dependencies = [
+  "sqlalchemy>=2.0",
+  "pydantic>=2.6",
+  "pydantic-settings>=2.2",
+  "python-dotenv>=1.0",          # the CLI copies ANTHROPIC_* names from .env into the environment
+  "pyyaml>=6.0",
+  "typer>=0.12",
+  "httpx>=0.27",
+  "anthropic>=0.70",
+  "google-api-python-client>=2.120",
+  "google-auth>=2.28",
+  "google-auth-oauthlib>=1.2",
+  "google-auth-httplib2>=0.2",
+  "keyring>=25.0",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "apscheduler>=3.10,<4",
+  "feedparser>=6.0",
+  "tzdata>=2024.1",
+  # Module 8 production: physics, drawing, encoding (FFmpeg binary bundled by imageio-ffmpeg)
+  "numpy>=2.0",
+  "pymunk>=7.0",                 # collision-handler API changed in 7.x; templates are tested with 7.3
+  "skia-python>=138.0",          # tested with 144.1 (premultiplied numpy-backed surfaces)
+  "imageio-ffmpeg>=0.5",         # bundled FFmpeg with libx264, aac, loudnorm and ebur128
+]
+
+[project.optional-dependencies]
+trends = ["pytrends>=4.9"]
+voice = ["kokoro-onnx>=0.6,<0.7; python_version < '3.14'"]  # optional learning-layer voice (Apache-2.0 model, American English voices)
+postgres = ["psycopg[binary]>=3.1"]
+dev = ["pytest>=8.0", "respx>=0.21", "ruff>=0.4"]
+
+[project.scripts]
+ytagent = "ytagent.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ytagent = ["approval/templates/*.html", "approval/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

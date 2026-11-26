@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% macro tok() %}<input type="hidden" name="token" value="{{ token }}">{% endmacro %}
+{% macro yesno(val) %}{% if val is none %}<span class="badge err">undecided</span>{% elif val %}<span class="badge ok">yes</span>{% else %}<span class="badge">no</span>{% endif %}{% endmacro %}
+{% macro card(c, landscape=false) %}
+{% set v = c.v %}
+<article class="card bcard{% if landscape %} wide{% endif %}" id="v{{ v.id }}">
+  <div class="bhead">
+    <label class="pick"><input type="checkbox" name="video_id" value="{{ v.id }}" form="batch-form"> select</label>
+    <strong>{% if c.item.series %}{{ c.item.series }}{% if c.item.episode %} #{{ c.item.episode }}{% endif %}{% else %}{{ c.item.template }}{% endif %}</strong>
+    {% if c.item.slot_index is not none and not landscape %}<span class="badge">slot {{ c.item.slot_index + 1 }}</span>{% endif %}
+    <a class="muted" href="/video/{{ v.id }}">#{{ v.id }} details</a>
+  </div>
+  {% if c.media_ok %}
+  <video class="{% if landscape %}land{% else %}port{% endif %}" controls preload="metadata" src="/media/{{ v.id }}"{% if c.has_thumb %} poster="/thumb/{{ v.id }}/0"{% elif c.has_keyframe %} poster="/keyframe/{{ v.id }}"{% endif %}></video>
+  {% else %}<p class="flash error">Media file missing: {{ v.file_path }}</p>{% endif %}
+
+  <dl class="facts">
+    {% if c.hook %}<dt>Hook</dt><dd>{{ c.hook }}</dd>{% endif %}
+    {% if c.outcome %}<dt>Outcome</dt><dd>{{ c.outcome }}</dd>{% endif %}
+    <dt>Template</dt><dd>{{ c.item.template }}{% if c.duration %} &middot; {{ "%.0f"|format(c.duration) }}s{% endif %}</dd>
+    {% if c.palette %}<dt>Palette</dt><dd><span class="sw">{% for col in c.swatches %}<i style="background:{{ col }}"></i>{% endfor %}</span> {{ c.palette }}</dd>{% endif %}
+    <dt>Made for Kids</dt><dd>{{ yesno(v.made_for_kids) }}</dd>
+    <dt>Synthetic media</dt><dd>{{ yesno(v.contains_synthetic_media) }}</dd>
+    <dt>QA</dt><dd>{% if c.item.qa_passed %}<span class="badge ok">passed</span>{% else %}<span class="badge err">not passed</span>{% endif %}
+      {% if c.findings %}<ul class="checks">{% for f in c.findings %}<li class="{% if f.severity == 'error' %}bad{% endif %}">[{{ f.severity }}] {{ f.code }}{% if f.t is not none %} at {{ "%.1f"|format(f.t) }}s{% endif %}: {{ f.message }}</li>{% endfor %}</ul>{% endif %}
+    </dd>
+    {% if c.violations %}<dt>Guardrails</dt><dd><ul class="checks">{% for x in c.violations %}<li class="bad">[{{ x.code }}] {{ x.message }}</li>{% endfor %}</ul></dd>{% endif %}
+  </dl>
+
+  {% if c.chapters and landscape %}
+  <h3>Chapters</h3>
+  <ol class="chapters">{% for t, label in c.chapters %}<li><code>{{ t // 60 }}:{{ "%02d"|format(t % 60) }}</code> {{ label }}</li>{% endfor %}</ol>
+  {% endif %}
+
+  <h3>Description and tags <span class="muted">(uploaded exactly as shown)</span></h3>
+  <pre class="desc">{{ v.description or "(no description)" }}</pre>
+  <p class="tags">{% for tag in v.tags or [] %}<span class="badge">{{ tag }}</span> {% else %}<span class="muted">no tags</span>{% endfor %}</p>
+
+  <h3>Title</h3>
+  {% for t in c.titles %}
+  <label class="opt"><input type="radio" name="title_{{ v.id }}" value="{{ t }}" form="batch-form" {% if loop.first %}checked{% endif %}> {{ t }} <span class="muted">({{ t|length }})</span></label>
+  {% endfor %}
+  <p class="row"><button class="primary" type="submit" form="batch-form" name="only" value="{{ v.id }}">Approve</button></p>
+
+  <details>
+    <summary>Request changes or reject</summary>
+    <form method="post" action="/video/{{ v.id }}/request-changes">{{ tok() }}<input type="hidden" name="back" value="{{ back }}">
+      <textarea name="comment" placeholder="What needs to change?" required></textarea>
+      <p><button type="submit">Request changes</button></p>
+    </form>
+    <form method="post" action="/video/{{ v.id }}/reject">{{ tok() }}<input type="hidden" name="back" value="{{ back }}">
+      <textarea name="comment" placeholder="Why (optional)"></textarea>
+      <p><button class="danger" type="submit">Reject</button></p>
+    </form>
+  </details>
+</article>
+{% endmacro %}
+{% block title %}Batch review{% endblock %}
+{% block content %}
+<style>
+  main { max-width: 1320px; }
+  .bgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap:14px; align-items:start; }
+  .bcard { margin:0; display:flex; flex-direction:column; gap:6px; min-width:0; overflow-wrap:anywhere; }
+  .bcard video { max-width:100%; }
+  .bcard.wide { grid-column:1 / -1; }
+  .bhead { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .bhead a { margin-left:auto; }
+  .pick { display:inline-flex; gap:4px; align-items:center; font-size:13px; color:var(--muted); }
+  video.port { aspect-ratio:9/16; max-height:520px; width:100%; object-fit:contain; }
+  video.land { aspect-ratio:16/9; max-height:60vh; }
+  dl.facts { display:grid; grid-template-columns:max-content 1fr; gap:3px 10px; margin:4px 0; font-size:14px; }
+  dl.facts dt { color:var(--muted); } dl.facts dd { margin:0; }
+  .sw { display:inline-flex; gap:2px; vertical-align:middle; }
+  .sw i { width:12px; height:12px; border-radius:50%; display:inline-block; border:1px solid var(--line); }
+  ol.chapters { margin:0; padding-left:20px; font-size:13px; columns:2; }
+  pre.desc { white-space:pre-wrap; font:inherit; font-size:13px; margin:0; max-height:220px; overflow:auto;
+             padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  p.tags { margin:2px 0; display:flex; flex-wrap:wrap; gap:4px; font-size:12px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; padding:6px 0; }
+  .bar { position:sticky; top:0; z-index:2; background:var(--bg); padding:8px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .days a { margin-right:8px; }
+  .days a.on { font-weight:700; color:var(--fg); text-decoration:none; }
+</style>
+<p class="muted"><a href="/">&larr; queue</a></p>
+<h1>Batch review{% if day %}: {{ day.strftime("%A, %B") }} {{ day.day }}{% endif %}{% if channel %} <span class="badge">{{ channel }}</span>{% endif %}</h1>
+
+{% if days|length > 1 or channels|length > 1 %}
+<p class="days muted">Days waiting:
+  {% for d, n in days %}<a href="/batch?day={{ d.isoformat() }}{% if channel %}&amp;channel={{ channel }}{% endif %}" class="{% if d == day %}on{% endif %}">{{ d.strftime("%b") }} {{ d.day }} ({{ n }})</a>{% endfor %}
+  {% if channels|length > 1 %} &middot; Channel:
+    <a href="/batch{% if day %}?day={{ day.isoformat() }}{% endif %}" class="{% if not channel %}on{% endif %}">all</a>
+    {% for k in channels %}<a href="/batch?channel={{ k }}{% if day %}&amp;day={{ day.isoformat() }}{% endif %}" class="{% if k == channel %}on{% endif %}">{{ k }}</a>{% endfor %}
+  {% endif %}
+</p>
+{% endif %}
+
+<form id="batch-form" method="post" action="/batch/approve">{{ tok() }}<input type="hidden" name="back" value="{{ back }}"></form>
+
+{% if cards or compilations %}
+<div class="bar">
+  <button class="primary" type="submit" form="batch-form">Approve selected</button>
+  <span class="muted">Each selected video gets its own approval with the title chosen on its card. Watch each one first.</span>
+</div>
+{% endif %}
+
+{% if cards %}
+<h2>Shorts <span class="badge">{{ cards|length }}</span></h2>
+<section class="bgrid">
+  {% for c in cards %}{{ card(c) }}{% endfor %}
+</section>
+{% elif not compilations %}
+<p class="muted">No code-made videos are waiting for review.</p>
+{% endif %}
+
+{% if compilations %}
+<h2>Weekly compilations <span class="badge">{{ compilations|length }}</span></h2>
+<section class="bgrid">
+  {% for c in compilations %}{{ card(c, landscape=true) }}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

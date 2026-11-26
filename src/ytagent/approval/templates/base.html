@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{% block title %}Approval queue{% endblock %} - ytagent</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --fg:#1d2330; --muted:#5f6b7a; --line:#dfe3e8; --accent:#2457d6;
+          --ok:#1b7f3b; --warn:#a15c00; --err:#b3261e; --okbg:#e7f5ec; --warnbg:#fff4e0; --errbg:#fdecea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --card:#1d2128; --fg:#e6e9ee; --muted:#9aa4b1; --line:#2e343d; --accent:#7aa2ff;
+            --ok:#6fd08f; --warn:#f0b35a; --err:#ff8a80; --okbg:#18301f; --warnbg:#33280f; --errbg:#3a1a18; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header a { color:var(--fg); text-decoration:none; font-weight:600; }
+  header .who { color:var(--muted); font-size:13px; margin-left:auto; }
+  main { max-width:980px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:4px 0 12px; } h2 { font-size:16px; margin:20px 0 8px; } h3 { font-size:14px; margin:12px 0 6px; }
+  a { color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; }
+  .muted { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); color:var(--muted); }
+  .badge.ok { color:var(--ok); border-color:var(--ok); } .badge.warn { color:var(--warn); border-color:var(--warn); } .badge.err { color:var(--err); border-color:var(--err); }
+  .flash { padding:10px 12px; border-radius:8px; margin:10px 0; border:1px solid var(--line); white-space:pre-wrap; }
+  .flash.success { background:var(--okbg); color:var(--ok); } .flash.warning { background:var(--warnbg); color:var(--warn); }
+  .flash.error { background:var(--errbg); color:var(--err); } .flash.info { background:var(--card); }
+  ul.items { list-style:none; padding:0; margin:0; } ul.items li { padding:8px 0; border-top:1px solid var(--line); }
+  ul.items li:first-child { border-top:0; }
+  ul.checks { margin:4px 0; padding-left:18px; } ul.checks li.bad { color:var(--err); } ul.checks li.good { color:var(--ok); list-style:"\2713  "; }
+  video { width:100%; max-height:70vh; background:#000; border-radius:8px; }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; }
+  .thumbs label { display:block; border:2px solid var(--line); border-radius:8px; padding:4px; cursor:pointer; }
+  .thumbs img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:4px; display:block; }
+  .thumbs input:checked + img { outline:3px solid var(--accent); }
+  label.opt { display:block; padding:6px 0; }
+  input[type=text], input[type=datetime-local], textarea, select { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); font:inherit; }
+  textarea { min-height:60px; }
+  button { font:inherit; padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; min-height:40px; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--err); border-color:var(--err); }
+  form.inline { display:inline; }
+  pre.desc, pre.md { white-space:pre-wrap; word-wrap:break-word; font:13px/1.45 ui-monospace, Consolas, monospace; background:var(--bg); padding:10px; border-radius:6px; margin:0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td, th { text-align:left; padding:4px 6px; border-top:1px solid var(--line); vertical-align:top; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns:1fr; } main { padding:10px; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">ytagent - approval queue</a>
+  <a href="/batch">batch review</a>
+  <span class="who">acting as {{ approver }}{% if not settings.youtube_api_audited %} - API audit pending: manual upload mode{% endif %}</span>
+</header>
+<main>
+  {% if flash %}<div class="flash {{ flash[0] }}" role="status">{{ flash[1] }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

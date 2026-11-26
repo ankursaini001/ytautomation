@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% macro tok() %}<input type="hidden" name="token" value="{{ token }}">{% endmacro %}
+{% macro checks(vs) %}
+  {% if vs %}<ul class="checks">{% for x in vs %}<li class="bad">[{{ x.code }}] {{ x.message }}</li>{% endfor %}</ul>
+  {% else %}<ul class="checks"><li class="good">all checks pass</li></ul>{% endif %}
+{% endmacro %}
+{% macro yesno(val) %}{% if val is none %}<span class="badge err">undecided</span>{% elif val %}<span class="badge">yes</span>{% else %}<span class="badge">no</span>{% endif %}{% endmacro %}
+{% block title %}#{{ v.id }} {{ v.title }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/">&larr; queue</a></p>
+<h1>{{ v.title or "(untitled)" }}</h1>
+<div class="row">
+  <span class="badge">#{{ v.id }}</span><span class="badge">{{ ch.name }}</span><span class="badge">{{ v.format.value }}</span>
+  <span class="badge {% if v.status in (S.FAILED, S.REJECTED) %}err{% elif v.status in (S.SCHEDULED, S.PUBLISHED) %}ok{% else %}warn{% endif %}">{{ v.status.value }}</span>
+  {% if is_health %}<span class="badge warn">health</span>{% endif %}
+  {% if v.is_war or ch.war_niche %}<span class="badge warn">war</span>{% endif %}
+  {% if v.youtube_video_id %}<span class="badge">YouTube {{ v.youtube_video_id }}</span>{% endif %}
+  {% if v.scheduled_publish_at %}<span class="badge ok">public {{ fmt_local(v.scheduled_publish_at, ch.timezone) }}</span>{% endif %}
+</div>
+
+<section class="card">
+  {% if media_ok %}
+  <video controls preload="metadata" src="/media/{{ v.id }}"{% if thumbs and thumbs[chosen_idx][2] %} poster="/thumb/{{ v.id }}/{{ chosen_idx }}"{% endif %}>
+    {% if captions_ok %}<track kind="captions" src="/captions/{{ v.id }}.vtt" srclang="{{ v.language }}" label="{{ v.language }}" default>{% endif %}
+  </video>
+  {% else %}<p class="flash error">Media file missing: {{ v.file_path }}</p>{% endif %}
+  <p class="muted">{% if v.duration_s %}{{ (v.duration_s // 60)|int }}m {{ (v.duration_s % 60)|int }}s - {% endif %}language {{ v.language }} - category {{ v.category_id }}{% if v.playlist_id %} - playlist {{ v.playlist_id }}{% endif %}{% if parent %} - Short of <a href="/video/{{ parent.id }}">#{{ parent.id }} {{ parent.title }}</a>{% endif %}</p>
+</section>
+
+<section class="card">
+  <h2>Guardrails (live)</h2>
+  <h3>Content checks</h3>
+  {{ checks(content_violations) }}
+  {% for p, vs in gate.items() %}
+  <h3>Publish gate: {{ p }}{% if not needs_copyright %} <span class="muted">(copyright check runs after the private upload)</span>{% endif %}</h3>
+  {{ checks(vs) }}
+  {% endfor %}
+</section>
+
+{% if can_decide and v.status == S.READY_FOR_REVIEW %}
+<section class="card">
+  <h2>Decide</h2>
+  <form method="post" action="/video/{{ v.id }}/approve">{{ tok() }}
+    <h3>Title</h3>
+    {% for t in title_options %}
+      <label class="opt"><input type="radio" name="title" value="{{ t }}" {% if loop.first %}checked{% endif %}> {{ t }} <span class="muted">({{ t|length }} chars)</span></label>
+    {% endfor %}
+    <input type="text" name="custom_title" maxlength="100" placeholder="or type a different title">
+    {% if thumbs %}
+    <h3>Thumbnail</h3>
+    <div class="thumbs">
+      {% for idx, name, ok in thumbs %}
+      <label><input type="radio" name="thumbnail" value="{{ idx }}" {% if idx == chosen_idx %}checked{% endif %}> variant {{ idx + 1 }}{% if ok %}<img src="/thumb/{{ v.id }}/{{ idx }}" alt="thumbnail variant {{ idx + 1 }}">{% else %} <span class="badge err">missing {{ name }}</span>{% endif %}</label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <h3>Comment (optional)</h3>
+    <textarea name="comment"></textarea>
+    <p><button class="primary" type="submit">Approve</button></p>
+  </form>
+</section>
+{% endif %}
+
+{% if can_decide %}
+<section class="card">
+  <div class="grid2">
+    <form method="post" action="/video/{{ v.id }}/request-changes">{{ tok() }}
+      <textarea name="comment" placeholder="What needs to change?" required></textarea>
+      <p><button type="submit">Request changes</button></p>
+    </form>
+    <form method="post" action="/video/{{ v.id }}/reject">{{ tok() }}
+      <textarea name="comment" placeholder="Why (optional)"></textarea>
+      <p><button class="danger" type="submit">Reject</button></p>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Compliance flags</h2>
+  <p>Made for Kids: {{ yesno(v.made_for_kids) }} {% if ch.made_for_kids %}<span class="muted">(kids channel)</span>{% endif %}
+     &nbsp; Altered or synthetic content: {{ yesno(v.contains_synthetic_media) }}
+     &nbsp; Third-party media: {{ yesno(v.uses_third_party_media) }}</p>
+  {% if flags_editable %}
+  <form method="post" action="/video/{{ v.id }}/flags">{{ tok() }}
+    <div class="grid2">
+      <label>Made for Kids
+        <select name="made_for_kids"><option value="">(unchanged)</option><option value="yes">yes</option><option value="no">no</option></select></label>
+      <label>Altered or synthetic content (realistic AI visuals or voice)
+        <select name="contains_synthetic_media"><option value="">(unchanged)</option><option value="yes">yes</option><option value="no">no</option></select></label>
+    </div>
+    <p><button type="submit">Save flags</button> <span class="muted">Protected settings: recorded as {{ approver }}.</span></p>
+  </form>
+  {% endif %}
+  {% if is_health %}
+  <h3>Health reviewer sign-off</h3>
+  {% if v.reviewer_signoff_by %}<p><span class="badge ok">signed off</span> by {{ v.reviewer_signoff_by }} {{ fmt_utc(v.reviewer_signoff_at) }}</p>
+  {% else %}
+  <form method="post" action="/video/{{ v.id }}/signoff">{{ tok() }}
+    <input type="text" name="note" placeholder="Reviewer note (credentials, what was checked)">
+    <p><button class="primary" type="submit">Sign off as reviewer</button></p>
+  </form>
+  {% endif %}
+  {% endif %}
+  {% if can_submit %}
+  <form method="post" action="/video/{{ v.id }}/submit-review">{{ tok() }}
+    <p><button type="submit"{% if content_violations %} disabled title="fix the content checks first"{% endif %}>Send to review queue</button></p>
+  </form>
+  {% endif %}
+</section>
+
+{% if v.status in (S.APPROVED, S.FAILED, S.MANUAL_EXPORTED, S.UPLOADED_PRIVATE, S.SCHEDULED) %}
+<section class="card">
+  <h2>Publishing</h2>
+  {% if can_upload %}
+    {% if upload_enabled %}
+    <form method="post" action="/video/{{ v.id }}/upload" class="inline">{{ tok() }}<button class="primary" type="submit">Upload to YouTube as private</button></form>
+    {% elif settings.youtube_api_audited %}
+    <p class="muted">API audit passed, but no YouTube publisher is connected to this dashboard.</p>
+    {% else %}
+    <p class="muted">Google's API audit is pending, so API uploads would be locked to private. Export the package and upload it by hand.</p>
+    {% endif %}
+  {% endif %}
+  {% if can_export %}
+    <form method="post" action="/video/{{ v.id }}/export" class="inline">{{ tok() }}<button type="submit"{% if not upload_enabled %} class="primary"{% endif %}>{% if v.status == S.MANUAL_EXPORTED %}Re-export{% else %}Export for manual upload{% endif %}</button></form>
+  {% endif %}
+  {% if v.status == S.MANUAL_EXPORTED %}
+  <h3>Record the manual upload</h3>
+  <form method="post" action="/video/{{ v.id }}/record-manual">{{ tok() }}
+    <input type="text" name="youtube_id" placeholder="YouTube video id or Studio URL" required>
+    <p><button class="primary" type="submit">Record upload</button></p>
+  </form>
+  {% endif %}
+  {% if v.status == S.UPLOADED_PRIVATE %}
+  <h3>YouTube copyright check (Studio "Checks")</h3>
+  {% if v.copyright_check_passed is none %}<p class="muted">Open the video in Studio, wait for Checks to finish, then record the result.</p>
+  {% else %}<p>Recorded: {% if v.copyright_check_passed %}<span class="badge ok">passed</span>{% else %}<span class="badge err">failed</span>{% endif %} by {{ v.copyright_checked_by }} {{ fmt_utc(v.copyright_checked_at) }}</p>{% endif %}
+  <form method="post" action="/video/{{ v.id }}/copyright">{{ tok() }}
+    <input type="text" name="note" placeholder="Note (optional)">
+    <p class="row"><button class="primary" type="submit" name="result" value="pass">No issues found (pass)</button>
+       <button class="danger" type="submit" name="result" value="fail">Claim / issue found (fail)</button></p>
+  </form>
+  {% endif %}
+  {% if can_schedule_api %}
+  <h3>Schedule</h3>
+  <form method="post" action="/video/{{ v.id }}/schedule">{{ tok() }}
+    <label>Publish time ({{ ch.timezone }}; leave empty for the next free slot{% if suggested %}: {{ fmt_local(suggested, ch.timezone) }}{% endif %})
+      <input type="datetime-local" name="publish_at_local"></label>
+    <p><button class="primary" type="submit">Schedule on {{ platforms|map(attribute='value')|join(' + ') }}</button></p>
+  </form>
+  {% endif %}
+  {% if can_schedule_manual %}
+  <h3>Record the publish time you set in Studio</h3>
+  <form method="post" action="/video/{{ v.id }}/manual-schedule">{{ tok() }}
+    <label>Publish time ({{ ch.timezone }})
+      <input type="datetime-local" name="publish_at_local" value="{{ suggested_input }}" required></label>
+    <p><button class="primary" type="submit">Check guardrails and record</button></p>
+  </form>
+  {% endif %}
+  {% if v.publish_jobs %}
+  <h3>Jobs</h3>
+  <table><tr><th>platform</th><th>status</th><th>id</th><th>scheduled</th><th>attempts</th><th>error</th></tr>
+  {% for j in v.publish_jobs %}<tr><td>{{ j.platform.value }}{% if j.manual %} (manual){% endif %}</td><td>{{ j.status.value }}</td><td>{{ j.platform_video_id or "" }}</td><td>{{ fmt_local(j.scheduled_for, ch.timezone) }}</td><td>{{ j.attempts }}</td><td>{{ j.error or "" }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if studio %}
+<section class="card"><pre class="md">{{ studio }}</pre></section>
+{% endif %}
+
+<section class="card">
+  <h2>Description</h2>
+  <pre class="desc">{{ v.description }}</pre>
+  <h3>Tags</h3>
+  <p>{% for t in v.tags %}<span class="badge">{{ t }}</span> {% else %}<span class="muted">none</span>{% endfor %}</p>
+</section>
+
+<section class="card">
+  <h2>Sources ({{ v.citations|length }})</h2>
+  {% if v.citations %}
+  <ul class="items">{% for c in v.citations %}<li><span class="badge">{{ c.kind.value }}</span> {{ c.publisher }} - <a href="{{ safe_href(c.url) }}" rel="noopener noreferrer" target="_blank">{{ c.title or c.url }}</a></li>{% endfor %}</ul>
+  {% else %}<p class="muted">No sources recorded.</p>{% endif %}
+  <h2>Permission records ({{ v.permissions|length }})</h2>
+  {% if v.permissions %}
+  <table><tr><th>type</th><th>source</th><th>owner</th><th>attribution</th><th>expires</th></tr>
+  {% for p in v.permissions %}<tr><td>{{ p.permission_type.value }}</td><td><a href="{{ safe_href(p.source_url) }}" rel="noopener noreferrer" target="_blank">{{ p.source_url }}</a></td><td>{{ p.source_owner }}</td><td>{{ p.attribution_text or "" }}</td><td>{{ fmt_utc(p.expires_at) }}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="muted">{% if v.uses_third_party_media %}Third-party media is used but no permission record exists.{% else %}No third-party media.{% endif %}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>History</h2>
+  {% if v.decisions %}<h3>Decisions</h3>
+  <ul class="items">{% for d in v.decisions %}<li><span class="badge">{{ d.decision.value }}</span> {{ d.decided_by }} {{ fmt_utc(d.decided_at) }}{% if d.comment %} - {{ d.comment }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <h3>Audit log</h3>
+  <table>{% for a in history %}<tr><td>{{ fmt_utc(a.at) }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td class="muted">{{ a.details }}</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

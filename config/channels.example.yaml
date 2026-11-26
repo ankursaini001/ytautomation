@@ -1,0 +1,115 @@
+# Copy to config/channels.yaml and edit. This file is human-owned:
+# upload caps, Made for Kids and niche risk flags are protected settings the agent can never change.
+#
+# Niche plan from the scope: start with AI & tech plus one evergreen niche (space or world/geography),
+# add health only once a qualified reviewer is in place, run satisfying / kids Shorts on their own channels,
+# and hold off on war content.
+
+channels:
+  - key: ai_tech
+    name: "AI & Tech Explained"
+    niche: ai_tech
+    persona: >
+      A calm, hands-on engineer who tests tools before talking about them. Plain English, no hype,
+      always shows what a tool can't do as well as what it can.
+    language: en
+    timezone: America/New_York
+    youtube_channel_id: null      # UC... (fill in after OAuth: `ytagent youtube whoami`)
+    facebook_page_id: null
+    youtube_category_id: "28"     # Science & Technology
+    made_for_kids: false
+    relative_ad_value: 0.85       # software advertisers; replaced by measured RPM after ~60 days
+    topic_categories: [ai_tools, llm_news, tutorials, ai_explainers, productivity]
+    caps:
+      long_per_day: 1             # 2-3 long videos a week
+      shorts_per_day: 2           # 1-2 Shorts a day
+    publish_slots: ["15:00"]
+    research:
+      youtube_regions: [US, GB, IN]
+      youtube_category_ids: ["28"]
+      seed_keywords: ["AI agent", "Claude", "open source LLM", "AI video generator", "ChatGPT alternative"]
+      subreddits: [LocalLLaMA, artificial, singularity, MachineLearning]
+      news_queries: ["artificial intelligence launch", "new AI model"]
+      rss_feeds: []
+      use_google_trends: false
+
+  - key: space
+    name: "Deep Space Daily"
+    niche: space
+    persona: >
+      A curious astronomer-narrator who explains scale with everyday comparisons and always says how we know.
+    language: en
+    timezone: America/New_York
+    youtube_category_id: "28"
+    made_for_kids: false
+    relative_ad_value: 0.55
+    topic_categories: [missions, black_holes, planets, cosmology, night_sky]
+    caps:
+      long_per_day: 1
+      shorts_per_day: 2
+    publish_slots: ["17:00"]
+    research:
+      youtube_regions: [US, GB]
+      youtube_category_ids: ["28"]
+      seed_keywords: ["James Webb", "black hole", "NASA mission", "exoplanet"]
+      subreddits: [space, Astronomy, nasa]
+      news_queries: ["NASA", "ESA mission", "astronomers discover"]
+      rss_feeds:
+        - https://www.nasa.gov/news-release/feed/
+        - https://www.esa.int/rssfeed/Our_Activities/Space_Science
+      use_google_trends: false
+
+  # ------------------------------------------------------------------ Module 8: satisfying / sensory kids channel
+  # Child-directed (ages 3-10) => Made for Kids on every video (COPPA). Videos are code-made animations.
+  - key: sensory_kids
+    name: "Satisfying Sensory Play"   # your channel's display name
+    niche: satisfying_sensory_kids
+    persona: >
+      Calm, cheerful and curious. Every video asks a simple question a young child can answer by watching
+      (which color, how many) and celebrates the answer. No scares, no loud surprises, no clickbait.
+    language: en
+    timezone: America/New_York        # US audience: publish times are US Eastern
+    youtube_channel_id: null          # UC... (fill in after `ytagent youtube whoami sensory_kids`)
+    youtube_category_id: "24"         # Entertainment
+    made_for_kids: true               # REQUIRED for content aimed at ages 3-10
+    relative_ad_value: 0.2            # Made for Kids: no personalised ads, lower RPM
+    topic_categories: [ball_multiply, circle_escape, growing_ball, bubble_pop, kinetic_sand, slime, squishy, oddly_satisfying]
+    caps:
+      long_per_day: 1                 # the weekly landscape compilation
+      shorts_per_day: 5
+    publish_slots: ["16:00"]
+    shorts_publish_slots: ["07:30", "11:30", "15:30", "17:30", "19:00"]   # US Eastern; after school + evening
+    long_publish_slots: ["09:00"]     # Saturday morning compilation
+    production:
+      enabled: true
+      shorts_per_day: 5
+      short_duration_s: [30, 58]
+      fps: 60
+      # Human decision: stylised code-made animation is not "realistic synthetic media", so YouTube's AI disclosure
+      # normally does not apply. Set true if you ever add realistic AI-generated footage or a cloned voice.
+      contains_synthetic_media: null
+      voice: true                     # counts / names colors if the optional voice model is installed
+      music_bed: true
+      weekly_compilation: true
+      compilation_weekday: 5          # Saturday
+      compilation_rerender_landscape: true
+      produce_days_ahead: 1
+      templates: {}                   # empty = every kid-safe template, weighted by the bandit
+      series:
+        ball_multiply: "Ball Multiply"
+        circle_escape: "Ball Escape"
+        growing_ball: "Growing Ball"
+        bubble_pop: "Bubble Pop"
+        kinetic_sand: "Sand Cutting"
+        slime: "Slime Time"
+        squishy: "Squishy Squeeze"
+        oddly_satisfying: "Oddly Satisfying"
+    research:
+      youtube_regions: [US]
+      youtube_category_ids: ["24"]
+      seed_keywords: ["satisfying ball simulation", "kinetic sand cutting", "slime asmr", "squishy",
+                      "oddly satisfying for kids", "bouncing balls in circle", "multiplying balls"]
+      subreddits: [oddlysatisfying]
+      news_queries: []
+      rss_feeds: []
+      use_google_trends: false

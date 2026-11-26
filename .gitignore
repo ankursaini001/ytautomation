@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# runtime data, media, reports, DB
+data/
+
+# secrets – never commit
+.env
+config/client_secret*.json
+config/channels.yaml
+*.secret
+
+# private business document - keep out of the public repo
+*.pdf
+
+# editor / OS
+.vscode/
+Thumbs.db
+.DS_Store
+*.log

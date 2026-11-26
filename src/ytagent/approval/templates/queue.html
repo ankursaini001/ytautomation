@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Approval queue{% endblock %}
+{% block content %}
+<h1>Needs you ({{ total }})</h1>
+{% if batch_pending %}
+<p class="card"><a href="/batch"><strong>Batch review of code-made videos</strong></a> <span class="badge warn">{{ batch_pending }} waiting</span>
+  <span class="muted">- watch a day's Shorts side by side and approve them together.</span></p>
+{% endif %}
+{% for key, label, items in sections %}
+  {% if items %}
+  <section class="card" id="{{ key }}">
+    <h2>{{ label }} <span class="badge">{{ items|length }}</span></h2>
+    <ul class="items">
+    {% for v in items %}
+      <li>
+        <div class="row">
+          <a href="/video/{{ v.id }}"><strong>{{ v.title or "(untitled)" }}</strong></a>
+          <span class="badge">{{ v.format.value }}</span>
+          <span class="badge">{{ v.status.value }}</span>
+          {% if v.is_health or v.channel.health_niche %}<span class="badge warn">health</span>{% endif %}
+          {% if v.is_war or v.channel.war_niche %}<span class="badge warn">war</span>{% endif %}
+        </div>
+        <div class="muted">#{{ v.id }} - {{ v.channel.name }}{% if v.scheduled_publish_at %} - goes public {{ fmt_local(v.scheduled_publish_at, v.channel.timezone) }}{% endif %}</div>
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+{% else %}
+  <p class="muted">Nothing waiting.</p>
+{% endfor %}
+{% if total == 0 %}<p class="muted">Nothing needs a decision right now.</p>{% endif %}
+{% endblock %}
